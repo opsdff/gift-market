@@ -1,0 +1,26 @@
+# Web framework
+fastapi>=0.100.0
+uvicorn[standard]>=0.20.0
+
+# Telegram
+aiogram>=3.0.0
+pyrogram>=2.0.0
+tgcrypto>=1.2.0
+
+# JWT & Auth
+pyjwt>=2.0.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.9
+
+# TON Blockchain
+pytoniq>=0.1.0
+
+# Data validation
+pydantic>=2.0.0
+
+# Network
+httpx>=0.24.0
+aiofiles>=23.0.0
+
+# Utils
+orjson>=3.0.0
