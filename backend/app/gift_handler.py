@@ -32,14 +32,20 @@ async def handle_incoming_gift(client, msg, users, chats):
     message_id = msg.id
 
     # ── Determine sender ─────────────────────────────────────
-    sender_peer = getattr(msg, "from_id", None) or msg.peer_id
+    # In private chats from_id is often None — fall back to peer_id
+    sender_peer = (
+        getattr(msg, "from_id", None)
+        or getattr(action, "from_id", None)
+        or getattr(msg, "peer_id", None)
+    )
     sender_id = None
     if isinstance(sender_peer, raw_types.PeerUser):
         sender_id = sender_peer.user_id
 
     if not sender_id:
         logger.warning(
-            "Cannot determine sender for gift msg=%d", message_id
+            "Cannot determine sender for gift msg=%d (from_id=%s peer_id=%s)",
+            message_id, getattr(msg, "from_id", None), getattr(msg, "peer_id", None),
         )
         return
 
@@ -62,7 +68,7 @@ async def handle_incoming_gift(client, msg, users, chats):
         return
 
     # ── Parse gift details ────────────────────────────────────
-    gift: raw_types.StarGift = action.gift
+    gift = action.gift
 
     gift_id = getattr(gift, "id", 0)
     stars_amount = getattr(gift, "stars", None)
@@ -82,20 +88,39 @@ async def handle_incoming_gift(client, msg, users, chats):
         sticker_file_id = getattr(sticker, "id", None)
         sticker_emoji = getattr(sticker, "emoji", None)
 
-    # ── Deduplication ─────────────────────────────────────────
-    existing_gift = db.get_connection().execute(
-        "SELECT id FROM gifts WHERE telegram_message_id = ?",
-        (message_id,),
-    ).fetchone()
+    # Support unique/collectible gifts
+    model_name: Optional[str] = None
+    backdrop_name: Optional[str] = None
+    pattern_name: Optional[str] = None
 
-    if existing_gift:
-        logger.info(
-            "Duplicate gift msg=%d — skipping (gift id=%s)",
-            message_id, existing_gift["id"],
-        )
-        return
+    if isinstance(gift, raw_types.StarGiftUnique):
+        is_limited = True
+        limited_per_user_flag = False
+        is_sold_out = True
+        stars_amount = None
+        convert_stars = None
+        upgrade_stars = None
+        gift_title = getattr(gift, "title", None) or "Unique Gift"
+        title = f"{gift_title} #{gift.num}"
 
-    # ── Save gift record ──────────────────────────────────────
+        for attr in getattr(gift, "attributes", []):
+            if isinstance(attr, raw_types.StarGiftAttributeModel):
+                model_name = getattr(attr, "name", None)
+                doc = getattr(attr, "document", None)
+                if doc:
+                    sticker_file_id = getattr(doc, "id", None)
+                    for doc_attr in getattr(doc, "attributes", []):
+                        if isinstance(doc_attr, raw_types.DocumentAttributeSticker):
+                            sticker_emoji = getattr(doc_attr, "alt", None)
+                            break
+            elif isinstance(attr, raw_types.StarGiftAttributeBackdrop):
+                backdrop_name = getattr(attr, "name", None)
+            elif isinstance(attr, raw_types.StarGiftAttributePattern):
+                pattern_name = getattr(attr, "name", None)
+
+    saved_id = getattr(action, "saved_id", None)
+
+    # ── Save gift record atomically with deduplication ────────
     metadata = {
         "gift_id": gift_id,
         "stars": stars_amount,
@@ -105,8 +130,16 @@ async def handle_incoming_gift(client, msg, users, chats):
         "sender_tg_id": sender_id,
         "message_id": message_id,
     }
+    if saved_id:
+        metadata["saved_id"] = saved_id
+    if model_name:
+        metadata["model_name"] = model_name
+    if backdrop_name:
+        metadata["backdrop_name"] = backdrop_name
+    if pattern_name:
+        metadata["pattern_name"] = pattern_name
 
-    new_gift = db.add_gift(
+    new_gift = db.save_incoming_gift_transactional(
         telegram_gift_id=gift_id,
         owner_id=sender_user["id"],
         sender_id=sender_user["id"],
@@ -121,21 +154,16 @@ async def handle_incoming_gift(client, msg, users, chats):
         limited_per_user=limited_per_user_flag,
         is_sold_out=is_sold_out,
         title=title,
-        metadata_json=json.dumps(metadata),
-    )
-
-    # ── Transaction log ───────────────────────────────────────
-    db.add_transaction(
-        user_id=sender_user["id"],
-        tx_type="gift_received",
-        amount=str(stars_amount or 0),
-        reference_id=new_gift["id"],
         metadata=metadata,
     )
 
+    if not new_gift:
+        # Gift is already processed or duplicate
+        return
+
     logger.info(
-        "Gift #%d (stars=%s) deposited: tg=%d -> app=%d | db_id=%d",
-        gift_id, stars_amount, sender_id,
+        "Gift #%d (stars=%s, saved_id=%s) deposited: tg=%d -> app=%d | db_id=%d",
+        gift_id, stars_amount, saved_id, sender_id,
         sender_user["id"], new_gift["id"],
     )
 
@@ -147,7 +175,7 @@ async def handle_incoming_gift(client, msg, users, chats):
         f"• ⭐ Стоимость: {stars_amount or '?'} Stars\n"
         f"• 📦 Статус: На балансе приложения\n\n"
         f"Откройте мини-приложение, чтобы просмотреть, "
-        f"конвертировать или отправить подарок."
+        f"продать на P2P маркете или отправить подарок."
     )
     enqueue(
         "reply_to_message",

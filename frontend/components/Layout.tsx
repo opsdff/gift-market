@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
+import WalletConnect from './WalletConnect';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -15,6 +16,7 @@ export default function Layout({ children }: LayoutProps) {
   const router = useRouter();
   const [user, setUser] = useState<UserMeta | null>(null);
   const [dropOpen, setDropOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,8 +54,8 @@ export default function Layout({ children }: LayoutProps) {
       {/* ── Header ── */}
       <header style={s.header}>
         <button style={s.logo} onClick={() => router.push('/')}>
-          <span style={s.logoIcon}>🎁</span>
-          <span style={s.logoText}>GiftMarket</span>
+          <span style={s.logoIcon}>🕳️</span>
+          <span style={s.logoText}>Holie Market</span>
         </button>
 
         <div style={s.headerRight}>
@@ -78,13 +80,26 @@ export default function Layout({ children }: LayoutProps) {
                     <span style={s.dropVal}>{ton} TON</span>
                   </div>
                   <div style={s.dropDivider} />
-                  <button style={s.dropItem} onClick={() => setDropOpen(false)}>
+                  <button
+                    style={s.dropItem}
+                    onClick={() => { setDropOpen(false); setWalletOpen(true); }}
+                  >
                     <span style={s.dropItemIcon}>+</span>
                     Пополнить
                   </button>
-                  <button style={s.dropItem} onClick={() => setDropOpen(false)}>
+                  <button
+                    style={s.dropItem}
+                    onClick={() => { setDropOpen(false); setWalletOpen(true); }}
+                  >
                     <span style={s.dropItemIcon}>–</span>
                     Вывести
+                  </button>
+                  <button
+                    style={s.dropItem}
+                    onClick={() => { setDropOpen(false); setWalletOpen(true); }}
+                  >
+                    <span style={s.dropItemIcon}>👛</span>
+                    Кошелёк
                   </button>
                   <div style={s.dropDivider} />
                   <button
@@ -109,6 +124,27 @@ export default function Layout({ children }: LayoutProps) {
 
       {/* ── Content ── */}
       <main style={s.main}>{children}</main>
+
+      {/* ── Footer ── */}
+      <footer style={s.footer}>
+        Gift images powered by{' '}
+        <a href="https://t.me/GiftChanges" target="_blank" rel="noopener noreferrer" style={s.footerLink}>
+          @GiftChanges
+        </a>
+      </footer>
+
+      {/* ── Wallet modal ── */}
+      {walletOpen && (
+        <div style={s.modalOverlay} onClick={() => setWalletOpen(false)}>
+          <div style={s.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={s.modalHeader}>
+              <span style={s.modalTitle}>Кошельки</span>
+              <button style={s.modalClose} onClick={() => setWalletOpen(false)}>✕</button>
+            </div>
+            <WalletConnect onConnected={() => { setWalletOpen(false); router.push('/?tab=onchain'); }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -268,5 +304,53 @@ const s: Record<string, React.CSSProperties> = {
     maxWidth: '600px',
     margin: '0 auto',
     width: '100%',
+  },
+  footer: {
+    textAlign: 'center' as const,
+    padding: '12px 0 20px',
+    fontSize: '11px',
+    color: '#3a3e50',
+  },
+  footerLink: {
+    color: '#4a5068',
+    textDecoration: 'none',
+  },
+  modalOverlay: {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(0,0,0,0.6)',
+    backdropFilter: 'blur(4px)',
+    WebkitBackdropFilter: 'blur(4px)',
+    display: 'flex',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    zIndex: 1000,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: '600px',
+    maxHeight: '85vh',
+    overflowY: 'auto',
+    background: '#181a22',
+    border: '1px solid rgba(255,255,255,0.1)',
+    borderRadius: '20px 20px 0 0',
+    padding: '16px 18px 28px',
+  },
+  modalHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: '12px',
+  },
+  modalTitle: { fontSize: '17px', fontWeight: 700, color: '#e8eaf0' },
+  modalClose: {
+    background: '#252838',
+    border: 'none',
+    borderRadius: '50%',
+    width: '30px',
+    height: '30px',
+    color: '#9499b0',
+    fontSize: '14px',
+    cursor: 'pointer',
   },
 };

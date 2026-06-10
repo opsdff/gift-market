@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import config
 from app.database import migrate, get_connection
-from app.relay import start_client, register_handlers, start_worker
+from app.relay import start_client, register_handlers, start_worker, start_refund_watcher
 from app.routes_api import router as api_router
 from app.routes_admin import router as admin_router
 
@@ -30,11 +30,17 @@ logger = logging.getLogger("main")
 START_TIME = int(time.time())
 
 # ── FastAPI App ────────────────────────────────────────────────────
-app = FastAPI(title="Gift Marketplace", version="0.1.0")
+app = FastAPI(title="Holie Market 🕳️", version="0.1.0")
+
+_CORS_ORIGINS = [
+    "https://frontend-liard-nine-43.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -48,7 +54,7 @@ app.include_router(admin_router)
 @app.get("/")
 async def root():
     return {
-        "name": "GiftMarket",
+        "name": "Holie Market 🕳️",
         "version": "0.1.0",
         "uptime": int(time.time()) - START_TIME,
     }
@@ -86,12 +92,16 @@ async def startup():
     # Register raw update handlers for gift detection
     register_handlers(relay_client)
 
+    # Watch for chargebacks of the gift-transfer Stars commission (auto-ban)
+    await start_refund_watcher()
+
     logger.info("✅ Marketplace backend started")
 
 
 @app.on_event("shutdown")
 async def shutdown():
-    from app.relay import stop_client, stop_worker
+    from app.relay import stop_client, stop_worker, stop_refund_watcher
+    await stop_refund_watcher()
     await stop_worker()
     await asyncio.to_thread(stop_client)
     logger.info("👋 Marketplace backend stopped")
@@ -102,7 +112,7 @@ if __name__ == "__main__":
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
-        port=8080,
+        port=8006,
         reload=False,
         log_level="info",
     )

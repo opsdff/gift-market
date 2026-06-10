@@ -5,17 +5,17 @@
 }
 
 :root {
-  --bg: #0f1117;
-  --bg2: #181a22;
-  --bg3: #1e2030;
-  --surface: #252838;
-  --border: rgba(255,255,255,0.07);
-  --border2: rgba(255,255,255,0.12);
-  --text: #e8eaf0;
-  --text2: #9499b0;
-  --text3: #5d6178;
-  --accent: #3e7bfa;
-  --accent2: #5b8ef9;
+  --bg: #0b0e14;
+  --bg2: #10141d;
+  --bg3: #151b26;
+  --surface: #1a2232;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.1);
+  --text: #ffffff;
+  --text2: #7e8b9b;
+  --text3: #4e5a6a;
+  --accent: #0098ea;
+  --accent2: #00b4f4;
   --ton: #0098ea;
   --ton2: #00b4f4;
   --gold: #f5a623;

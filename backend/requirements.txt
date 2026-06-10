@@ -4,7 +4,7 @@ uvicorn[standard]>=0.20.0
 
 # Telegram
 aiogram>=3.0.0
-pyrogram>=2.0.0
+kurigram>=2.1.0
 tgcrypto>=1.2.0
 
 # JWT & Auth
@@ -14,6 +14,7 @@ python-multipart>=0.0.9
 
 # TON Blockchain
 pytoniq>=0.1.0
+pynacl>=1.5.0
 
 # Data validation
 pydantic>=2.0.0

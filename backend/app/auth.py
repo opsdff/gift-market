@@ -48,14 +48,14 @@ def validate_init_data(init_data: str) -> Optional[dict]:
         logger.warning("Missing hash in initData")
         return None
 
-    # Check auth_date (reject older than 5 minutes)
+    # Check auth_date (reject older or future than 5 minutes)
     auth_date_str = data.get("auth_date")
     if auth_date_str:
         try:
             auth_ts = int(auth_date_str)
             now = int(time.time())
-            if now - auth_ts > 300:  # 5 minutes
-                logger.warning("initData expired: %ds ago", now - auth_ts)
+            if abs(now - auth_ts) > 300:  # 5 minutes
+                logger.warning("initData expired or invalid time: diff=%ds", now - auth_ts)
                 return None
         except (ValueError, TypeError):
             logger.warning("Invalid auth_date in initData")
